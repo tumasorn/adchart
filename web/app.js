@@ -71,7 +71,8 @@
       cat.id === "youtube" && "ค้นหาจาก YouTube โดยตรง (ช่องทางการของแบรนด์)",
       max && `ไม่เกิน ${max} โฆษณาต่อช่อง เพื่อให้เห็นหลายแบรนด์ (เกินได้ถ้ายังไม่ครบ 10 อันดับ)`,
     ].filter(Boolean).join(" · ");
-    const html = (note ? `<p class="note">${note}</p>` : "") + cat.items.map(rowHTML).join("");
+    const html = (note ? `<p class="note">${note}</p>` : "") + cat.items.slice(0, 10).map(rowHTML).join("")
+      + (cat.items.length > 10 ? `<details class="more"><summary>ดูอันดับ 11${cat.items.length > 11 ? `–${cat.items.length}` : ""}</summary>${cat.items.slice(10).map(rowHTML).join("")}</details>` : "");
     el.innerHTML = html;
   }
 
@@ -118,12 +119,14 @@
     const chip = ev.target.closest(".chip");
     if (chip) {
       ev.preventDefault(); // pre-rendered chips are <a href="food.html"> links for crawlers
-      load(chip.dataset.id);
       // on the built site each category has its own page: keep the address bar shareable
       if (document.body.dataset.ssr === "1") {
         history.replaceState(null, "", `${chip.dataset.id}.html`);
-        retitle(chip.dataset.id);
       }
+      const id = chip.dataset.id;
+      load(id).then((d) => {
+        if (document.body.dataset.ssr === "1" && state.current === id) retitle(id, d?.category?.items?.length);
+      });
       return;
     }
     if (ev.target.closest("[data-open-donate]")) { ev.preventDefault(); openDonate(); }
@@ -144,7 +147,7 @@
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><text x="160" y="108" font-size="64" text-anchor="middle">${emoji}</text><text x="300" y="166" font-size="16" fill="#fff" fill-opacity=".8" text-anchor="end" font-family="sans-serif">DEMO ${n}</text></svg>`);
     const all = {};
     cats.forEach(([id, name, emoji, col], ci) => {
-      all[id] = Array.from({ length: 10 }, (_, i) => ({
+      all[id] = Array.from({ length: 20 }, (_, i) => ({
         rank: i + 1, category_id: id, video_id: `${id}${i}`,
         title: `ตัวอย่างโฆษณาหมวด${name} อันดับ ${i + 1}`,
         thumbnail_url: thumb(emoji, col, i + 1),
@@ -164,18 +167,19 @@
 
   // keep heading / intro / tab title in step with the category page we just switched to
   // (same wording as build/prerender.mjs)
-  function retitle(id) {
+  function retitle(id, count) {
     const c = state.categories.find((x) => x.id === id);
     if (!c) return;
     const trend = id === "trending";
     const name = trend ? "โฆษณามาแรง" : c.name_th.startsWith("โฆษณา") ? c.name_th : `โฆษณา${c.name_th}`;
+    const ranks = count ? ` ${count} อันดับ` : "";
     const suffix = trend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด";
     const h1 = document.querySelector(".page-title"), intro = document.querySelector(".intro");
     if (h1) h1.textContent = `${c.emoji} ${name}${suffix}`;
     if (intro) intro.textContent = trend
       ? "โฆษณาไทยที่เผยแพร่ใน 90 วันล่าสุด จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน"
-      : `${name} 10 อันดับ จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`;
-    document.title = `${name}${trend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด 10 อันดับ"} — แอดชาร์ต AdChart TH`;
+      : `${name}${ranks} จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`;
+    document.title = `${name}${trend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : ` ยอดวิวสูงสุด${ranks}`} — แอดชาร์ต AdChart TH`;
   }
 
   if (DEMO) $("#demoBanner").hidden = false;

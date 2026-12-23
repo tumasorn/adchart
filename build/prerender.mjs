@@ -50,7 +50,8 @@ const chips = (current) => cats.map((c) =>
   `<a class="chip" href="${esc(c.id)}.html" data-id="${esc(c.id)}" aria-pressed="${c.id === current}">${esc(c.emoji)} ${esc(c.name_th)}</a>`).join("");
 const list = (cat) => {
   if (!cat?.items?.length) return `<div class="empty">กำลังเก็บข้อมูล — อันดับจะขึ้นหลังรอบอัปเดตถัดไป</div>`;
-  return cat.items.map(row).join("");
+  const items = cat.items;
+  return items.slice(0, 10).map(row).join("") + (items.length > 10 ? `<details class="more"><summary>ดูอันดับ 11${items.length > 11 ? `–${items.length}` : ""}</summary>${items.slice(10).map(row).join("")}</details>` : "");
 };
 const itemList = (name, items) => ({
   "@type": "ItemList", name, numberOfItems: items.length,
@@ -114,16 +115,17 @@ await render({
 for (const c of cats) {
   const name = label(c);
   const isTrend = c.id === "trending";
+  const n = perCat[c.id]?.items?.length, ranks = n ? ` ${n} อันดับ` : ""; // same wording as retitle() in app.js
   const top = (perCat[c.id]?.items ?? []).slice(0, 3).map((a) => a.title).join(", ");
   await render({
     id: c.id,
     file: `${c.id}.html`,
-    title: `${name}${isTrend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด 10 อันดับ"} — แอดชาร์ต AdChart TH`,
-    desc: `${name}${isTrend ? "ใหม่ใน 90 วันล่าสุด เรียงตามยอดวิว" : "ยอดวิวสูงสุด 10 อันดับ"} จากช่องทางการของแบรนด์ อัปเดตทุกวัน${top ? ` — ${top}` : ""}`.slice(0, 300),
+    title: `${name}${isTrend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : ` ยอดวิวสูงสุด${ranks}`} — แอดชาร์ต AdChart TH`,
+    desc: `${name}${isTrend ? "ใหม่ใน 90 วันล่าสุด เรียงตามยอดวิว" : `ยอดวิวสูงสุด${ranks}`} จากช่องทางการของแบรนด์ อัปเดตทุกวัน${top ? ` — ${top}` : ""}`.slice(0, 300),
     h1: `${c.emoji} ${name}${isTrend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด"}`,
     intro: isTrend
       ? "โฆษณาไทยที่เผยแพร่ใน 90 วันล่าสุด จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน"
-      : `${name} 10 อันดับ จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`,
+      : `${name}${ranks} จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`,
     listCat: perCat[c.id],
   });
 }

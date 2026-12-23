@@ -1,6 +1,6 @@
 // Public read API used by the website.
 //   GET  /rankings                 -> categories + site-wide top 3
-//   GET  /rankings?category=food   -> + that category's full top 10
+//   GET  /rankings?category=food   -> + that category's full ranking (up to 20)
 // Every rank is free: the YouTube API policy doesn't allow gating access to videos, so donations are
 // voluntary and unlock nothing. POST {category} still answers, for pages cached before 2026-12-23.
 import { admin, cors, json } from "../_shared/util.ts";

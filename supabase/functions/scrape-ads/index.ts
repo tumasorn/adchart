@@ -1,5 +1,5 @@
 // Daily job: for every category, find ads (YouTube search, or Brave Search for categories with
-// source 'brave'), read each YouTube video's current data from the YouTube Data API, keep the 10 with
+// source 'brave'), read each YouTube video's current data from the YouTube Data API, keep the 20 with
 // the most views, and replace that category's rows.
 // YouTube API policy (developers.google.com/youtube/terms/developer-policies): view counts of YouTube
 // videos are shown exactly as the API returns them, no metrics are calculated from them, and nothing
@@ -98,7 +98,10 @@ async function ytSearch(query: string, maxAgeDays: number | null = null): Promis
 const find = (c: any, query: string = c.query) => c.source === "youtube" ? ytSearch(query, c.max_age_days) : braveSearch(query);
 
 // categories.min_views drops clips almost nobody watched; categories.max_per_channel stops one brand
-// from filling a list. If the capped list has fewer than 10, the best of the remaining ads fill it up.
+// from filling a list. If the capped list has fewer than FILL_TO, the best of the remaining ads fill it
+// up to that; ranks beyond it are never padded with more of the same brand.
+const MAX_RANKS = 20; // same limit as the ads_rank_check constraint
+const FILL_TO = 10;
 function topRows(pool: any[], minViews = 0, maxPerChannel: number | null = null): Row[] {
   const ok = pool.filter((x) => x.view_count >= minViews);
   const perChannel = new Map<string, number>(), first: any[] = [], extra: any[] = [];
@@ -107,7 +110,7 @@ function topRows(pool: any[], minViews = 0, maxPerChannel: number | null = null)
     perChannel.set(x.channel, n + 1);
     (maxPerChannel && n >= maxPerChannel ? extra : first).push(x);
   }
-  return [...first, ...extra].slice(0, 10).sort((a, b) => b.view_count - a.view_count)
+  return [...first, ...extra.slice(0, Math.max(0, FILL_TO - first.length))].slice(0, MAX_RANKS).sort((a, b) => b.view_count - a.view_count)
     .map((x, i) => ({ ...x, rank: i + 1 }));
 }
 
@@ -210,7 +213,7 @@ Deno.serve(async (req) => {
   }
   // optional body:
   //   {"only":"game"}                         re-scrape one category
-  //   {"only":"food","dry":true,"query":"…"}  try settings for one category: report the resulting top 10, save nothing
+  //   {"only":"food","dry":true,"query":"…"}  try settings for one category: report the resulting ranking, save nothing
   const body = await req.json().catch(() => ({}));
   const only = typeof body?.only === "string" ? body.only : "";
   if (only && body?.dry) return dryRun(db, only, body);

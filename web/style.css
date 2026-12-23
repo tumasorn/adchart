@@ -110,6 +110,16 @@ a.row:hover, a.row:focus-visible { border-color: var(--accent); outline: none; }
 .row .tt { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 640px) { .row { grid-template-columns: 44px 168px 1fr; padding: 12px; } .row .tt { white-space: normal; } }
 
+/* ranks 11-20 */
+.more summary {
+  list-style: none; cursor: pointer; text-align: center; padding: 14px; min-height: 48px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); font-weight: 600; font-size: 15px;
+}
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: " ▾"; }
+.more[open] summary::after { content: " ▴"; }
+.more .row { margin-top: 10px; }
+
 /* voluntary support strip */
 .support { margin-top: 24px; padding: 18px 16px; text-align: center; background: var(--surface); border-radius: 14px; }
 .support p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
