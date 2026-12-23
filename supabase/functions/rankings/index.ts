@@ -1,13 +1,11 @@
 // Public read API used by the website.
-//   GET  /rankings                      -> categories + site-wide top 3
-//   GET  /rankings?category=food        -> + that category (top 3 only, rest locked)
-//   POST /rankings {category, email}    -> + full top 10 if email donated in the last UNLOCK_DAYS
-// Ranks 4-10 never leave the server unless the email has a donation.
-import { admin, cors, isEmail, json, normEmail } from "../_shared/util.ts";
+//   GET  /rankings                 -> categories + site-wide top 3
+//   GET  /rankings?category=food   -> + that category's full top 10
+// Every rank is free: the YouTube API policy doesn't allow gating access to videos, so donations are
+// voluntary and unlock nothing. POST {category} still answers, for pages cached before 2026-12-23.
+import { admin, cors, json } from "../_shared/util.ts";
 
-const UNLOCK_DAYS = Number(Deno.env.get("UNLOCK_DAYS") ?? "30");
-const FREE = 3;
-const COLS = "rank, video_id, title, channel, thumbnail_url, url, view_count, daily_gain, scraped_at, category_id";
+const COLS = "rank, video_id, title, channel, thumbnail_url, url, view_count, scraped_at, category_id";
 
 type Ad = { rank: number; video_id: string; view_count: number; scraped_at: string; category_id: string };
 
@@ -24,11 +22,9 @@ Deno.serve(async (req) => {
 
   const url = new URL(req.url);
   let category = url.searchParams.get("category") ?? "";
-  let email = "";
   if (req.method === "POST") {
     const b = await req.json().catch(() => ({}));
     category = typeof b.category === "string" ? b.category : category;
-    email = normEmail(b.email);
   }
 
   const db = admin();
@@ -51,16 +47,9 @@ Deno.serve(async (req) => {
   };
 
   if (category) {
-    let unlocked = false;
-    if (email && isEmail(email)) {
-      const since = new Date(Date.now() - UNLOCK_DAYS * 864e5).toISOString();
-      const { count } = await db.from("donations").select("id", { count: "exact", head: true })
-        .eq("email", email).gte("created_at", since);
-      unlocked = (count ?? 0) > 0;
-    }
     const rows = ads.filter((a) => a.category_id === category).sort((a, b) => a.rank - b.rank);
-    out.category = { id: category, items: rows.slice(0, unlocked ? 10 : FREE), total: rows.length, unlocked, emailChecked: !!email };
+    out.category = { id: category, items: rows, total: rows.length, unlocked: true };
   }
 
-  return json(out, 200, { "Cache-Control": email ? "no-store" : "public, max-age=300" });
+  return json(out, 200, { "Cache-Control": "public, max-age=300" });
 });

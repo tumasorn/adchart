@@ -3,7 +3,6 @@
 //   _site/index.html   home: site-wide top 3 + first category
 //   _site/<id>.html    one page per category (own title, description, canonical, JSON-LD)
 //   _site/sitemap.xml
-// Only the free ranks (1-3) are pre-rendered; ranks 4-10 stay behind the donation unlock.
 // If the API is unreachable the plain site is still published (markers are HTML comments).
 import { readFile, writeFile, cp } from "node:fs/promises";
 
@@ -34,9 +33,7 @@ try {
 
 const cats = home.categories;
 const label = (c) => c.id === "trending" ? "โฆษณามาแรง" : c.name_th.startsWith("โฆษณา") ? c.name_th : `โฆษณา${c.name_th}`;
-const views = (a) => a.daily_gain != null
-  ? `<span class="gain">▲ +${fmt(a.daily_gain)}</span><small>วิว/วัน</small><small class="total">· รวม ${fmt(a.view_count)}</small>`
-  : `${fmt(a.view_count)}<small>วิว</small>`;
+const views = (a) => `${fmt(a.view_count)}<small>วิว</small>`;
 
 const card = (a, i) => `
       <a class="card r${i + 1}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
@@ -53,8 +50,7 @@ const chips = (current) => cats.map((c) =>
   `<a class="chip" href="${esc(c.id)}.html" data-id="${esc(c.id)}" aria-pressed="${c.id === current}">${esc(c.emoji)} ${esc(c.name_th)}</a>`).join("");
 const list = (cat) => {
   if (!cat?.items?.length) return `<div class="empty">กำลังเก็บข้อมูล — อันดับจะขึ้นหลังรอบอัปเดตถัดไป</div>`;
-  const more = Math.max(0, (cat.total || 0) - cat.items.length);
-  return cat.items.map(row).join("") + (more ? `<p class="note">อันดับ 4–${cat.total} ดูได้หลังสนับสนุนเว็บ</p>` : "");
+  return cat.items.map(row).join("");
 };
 const itemList = (name, items) => ({
   "@type": "ItemList", name, numberOfItems: items.length,
@@ -67,6 +63,7 @@ const BUILD = Date.now().toString(36);
 const stamp = (html) => html.replace(/(href|src)="(style\.css|app\.js|config\.js|stats\.js)"/g, `$1="$2?v=${BUILD}"`);
 const tpl = stamp(await readFile(`${SRC}/index.html`, "utf8"));
 await writeFile(`${OUT}/contact.html`, stamp(await readFile(`${SRC}/contact.html`, "utf8")));
+await writeFile(`${OUT}/privacy.html`, stamp(await readFile(`${SRC}/privacy.html`, "utf8")));
 const urls = [];
 
 function render({ id = "", file, title, desc, h1, intro, listCat }) {
@@ -121,20 +118,20 @@ for (const c of cats) {
   await render({
     id: c.id,
     file: `${c.id}.html`,
-    title: `${name}${isTrend ? " ยอดวิวพุ่งต่อวัน" : " ยอดวิวสูงสุด 10 อันดับ"} — แอดชาร์ต AdChart TH`,
-    desc: `${name}${isTrend ? "ที่ยอดวิวเพิ่มขึ้นเร็วที่สุดต่อวัน" : "ยอดวิวสูงสุด 10 อันดับ"} จากช่องทางการของแบรนด์ อัปเดตทุกวัน${top ? ` — ${top}` : ""}`.slice(0, 300),
-    h1: `${c.emoji} ${name}${isTrend ? " ยอดวิวพุ่งต่อวัน" : " ยอดวิวสูงสุด"}`,
+    title: `${name}${isTrend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด 10 อันดับ"} — แอดชาร์ต AdChart TH`,
+    desc: `${name}${isTrend ? "ใหม่ใน 90 วันล่าสุด เรียงตามยอดวิว" : "ยอดวิวสูงสุด 10 อันดับ"} จากช่องทางการของแบรนด์ อัปเดตทุกวัน${top ? ` — ${top}` : ""}`.slice(0, 300),
+    h1: `${c.emoji} ${name}${isTrend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด"}`,
     intro: isTrend
-      ? "โฆษณาไทยจากช่องทางการของแบรนด์ เรียงตามยอดวิวที่เพิ่มขึ้นต่อวัน อัปเดตทุกวัน — อันดับ 1–3 ดูฟรี"
-      : `${name} 10 อันดับ จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน — อันดับ 1–3 ดูฟรี`,
+      ? "โฆษณาไทยที่เผยแพร่ใน 90 วันล่าสุด จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน"
+      : `${name} 10 อันดับ จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`,
     listCat: perCat[c.id],
   });
 }
 
-urls.push(SITE + "contact.html");
+urls.push(SITE + "contact.html", SITE + "privacy.html");
 await writeFile(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq></url>`).join("\n")}
 </urlset>
 `);
-console.log(`prerendered ${urls.length - 1} pages + sitemap.xml`);
+console.log(`prerendered ${urls.length - 2} pages + sitemap.xml`);

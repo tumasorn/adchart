@@ -2,12 +2,8 @@
   const C = window.APP_CONFIG || {};
   const DEMO = !C.API_URL;
   const $ = (s) => document.querySelector(s);
-  const EMAIL_KEY = "adrank_email"; // kept from the old name so saved donor emails still work
-
-  const store = {
-    get() { try { return localStorage.getItem(EMAIL_KEY) || ""; } catch { return ""; } },
-    set(v) { try { localStorage.setItem(EMAIL_KEY, v); } catch {} },
-  };
+  // earlier versions remembered the donor's email to unlock ranks 4-10; nothing is locked any more
+  try { localStorage.removeItem("adrank_email"); } catch { /* private mode */ }
 
   const one = (x) => (Math.round(x * 10) / 10).toLocaleString("th-TH");
   const fmt = (n) => n >= 1e6 ? `${one(n / 1e6)} ล้าน` : n >= 1e4 ? `${one(n / 1e4)} หมื่น` : n.toLocaleString("th-TH");
@@ -15,16 +11,12 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safeUrl = (u) => (/^https:\/\//i.test(u) ? u : "#");
 
-  let state = { categories: [], current: "", email: store.get(), data: null };
+  let state = { categories: [], current: "" };
 
   // ---------- API ----------
-  async function api(category, email) {
-    if (DEMO) return demoApi(category, email);
-    const opts = email
-      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category, email }) }
-      : { method: "GET" };
-    const url = email ? C.API_URL : `${C.API_URL}${category ? `?category=${encodeURIComponent(category)}` : ""}`;
-    const r = await fetch(url, opts);
+  async function api(category) {
+    if (DEMO) return demoApi(category);
+    const r = await fetch(`${C.API_URL}${category ? `?category=${encodeURIComponent(category)}` : ""}`);
     if (!r.ok) throw new Error("โหลดข้อมูลไม่สำเร็จ");
     return r.json();
   }
@@ -59,48 +51,27 @@
       <span class="n">${a.rank}</span>
       <span class="t"><img src="${esc(a.thumbnail_url)}" alt="${esc(a.title)}" loading="lazy" /></span>
       <span class="meta">
-        <div class="v">${a.daily_gain != null
-          ? `<span class="gain">▲ +${fmt(a.daily_gain)}</span><small>วิว/วัน</small><small class="total">· รวม ${fmt(a.view_count)}</small>`
-          : viewsHTML(a.view_count)}</div>
+        <div class="v">${viewsHTML(a.view_count)}</div>
         <div class="tt">${esc(a.title)}</div>
       </span>
     </a>`;
 
-  const lockedRow = (n) => `
-    <div class="row" aria-hidden="true">
-      <span class="n">${n}</span><span class="t"></span>
-      <span class="meta"><div class="bar" style="width:40%"></div><div class="bar" style="width:80%"></div></span>
-    </div>`;
-
   // keep in step with categories.max_per_channel in the database
-  const MAX_PER_BRAND = { beauty: 2, emotion: 3, game: 3, shopping: 3, apps: 3 };
+  const MAX_PER_BRAND = { beauty: 2, emotion: 3, game: 3, shopping: 3, apps: 3, trending: 2 };
 
   function renderRanking(cat) {
     const el = $("#ranking");
     if (!cat || !cat.items?.length) {
-      el.innerHTML = `<div class="empty">${cat?.id === "trending"
-        ? "กำลังเก็บยอดวิวรายวัน — อันดับมาแรงจะขึ้นหลังรอบอัปเดตถัดไป"
-        : "หมวดนี้ยังไม่มีข้อมูล"}</div>`;
+      el.innerHTML = `<div class="empty">หมวดนี้ยังไม่มีข้อมูล</div>`;
       return;
     }
-    const note = cat.id === "trending" ? "เรียงตามยอดวิวที่เพิ่มขึ้นต่อวัน"
-      : cat.id === "youtube" ? "ค้นหาและนับยอดวิวจาก YouTube โดยตรง (ช่องทางการของแบรนด์)"
-      : MAX_PER_BRAND[cat.id] ? `ไม่เกิน ${MAX_PER_BRAND[cat.id]} โฆษณาต่อช่อง เพื่อให้เห็นหลายแบรนด์ (เกินได้ถ้ายังไม่ครบ 10 อันดับ)` : "";
-    let html = (note ? `<p class="note">${note}</p>` : "") + cat.items.map(rowHTML).join("");
-    const hidden = Math.max(0, (cat.total || 10) - cat.items.length);
-    if (!cat.unlocked && hidden > 0) {
-      const from = cat.items.length + 1, to = cat.items.length + hidden;
-      html += `
-        <div class="locked">
-          ${Array.from({ length: hidden }, (_, i) => lockedRow(from + i)).join("")}
-          <div class="unlock">
-            <h3>🔒 อันดับ ${from}–${to} ถูกล็อกไว้</h3>
-            <p>บริจาคเล็กน้อยผ่าน Ko-fi หรือ Stripe เพื่อดูครบ 10 อันดับทุกหมวด</p>
-            <button class="btn primary" type="button" data-open-donate>☕ บริจาคเพื่อดูต่อ</button>
-            ${state.email ? `<p style="font-size:12px">อีเมล ${esc(state.email)} ยังไม่พบการบริจาค · <a href="#" data-open-donate style="text-decoration:underline">เปลี่ยนอีเมล</a></p>` : ""}
-          </div>
-        </div>`;
-    }
+    const max = MAX_PER_BRAND[cat.id];
+    const note = [
+      cat.id === "trending" && "โฆษณาที่เผยแพร่ใน 90 วันล่าสุด เรียงตามยอดวิว",
+      cat.id === "youtube" && "ค้นหาจาก YouTube โดยตรง (ช่องทางการของแบรนด์)",
+      max && `ไม่เกิน ${max} โฆษณาต่อช่อง เพื่อให้เห็นหลายแบรนด์ (เกินได้ถ้ายังไม่ครบ 10 อันดับ)`,
+    ].filter(Boolean).join(" · ");
+    const html = (note ? `<p class="note">${note}</p>` : "") + cat.items.map(rowHTML).join("");
     el.innerHTML = html;
   }
 
@@ -118,9 +89,8 @@
     renderChips();
     $("#ranking").innerHTML = `<div class="skel" style="height:280px"></div>`;
     try {
-      const d = await api(category, state.email);
+      const d = await api(category);
       if (my !== seq) return d;
-      state.data = d;
       if (!state.categories.length) {
         state.categories = d.categories || [];
         if (!category && state.categories[0]) return load(state.categories[0].id);
@@ -139,43 +109,10 @@
   // ---------- donate sheet ----------
   const dlg = $("#donate");
   function openDonate() {
-    $("#email").value = state.email;
-    $("#unlockDays").textContent = C.UNLOCK_DAYS || 30;
-    $("#msg").textContent = ""; $("#msg").className = "msg";
-    syncPayLinks();
+    $("#kofiBtn").href = C.KOFI_URL;
+    $("#stripeBtn").href = C.STRIPE_LINK;
     dlg.showModal();
   }
-  function syncPayLinks() {
-    const email = $("#email").value.trim();
-    $("#kofiBtn").href = C.KOFI_URL;
-    const s = new URL(C.STRIPE_LINK, location.href);
-    if (email) s.searchParams.set("prefilled_email", email);
-    $("#stripeBtn").href = s.toString();
-  }
-  function remember() {
-    const e = $("#email").value.trim().toLowerCase();
-    if (e) { state.email = e; store.set(e); }
-  }
-
-  $("#email").addEventListener("input", syncPayLinks);
-  $("#kofiBtn").addEventListener("click", remember);
-  $("#stripeBtn").addEventListener("click", remember);
-
-  $("#checkBtn").addEventListener("click", async () => {
-    const e = $("#email").value.trim().toLowerCase();
-    const msg = $("#msg");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { msg.textContent = "กรุณาใส่อีเมลให้ถูกต้อง"; msg.className = "msg err"; return; }
-    state.email = e; store.set(e);
-    const btn = $("#checkBtn"); btn.disabled = true; msg.textContent = "กำลังตรวจสอบ…"; msg.className = "msg";
-    const d = await load(state.current);
-    btn.disabled = false;
-    if (d?.category?.unlocked) {
-      msg.textContent = "ปลดล็อกแล้ว ขอบคุณที่สนับสนุน 💖"; msg.className = "msg ok";
-      setTimeout(() => dlg.close(), 900);
-    } else {
-      msg.textContent = "ยังไม่พบการบริจาคจากอีเมลนี้ — ถ้าเพิ่งจ่าย รอสักครู่แล้วลองอีกครั้ง"; msg.className = "msg err";
-    }
-  });
 
   document.addEventListener("click", (ev) => {
     const chip = ev.target.closest(".chip");
@@ -194,7 +131,7 @@
   dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); }); // tap backdrop to close
 
   // ---------- demo data (used only when API_URL is empty) ----------
-  function demoApi(category, email) {
+  function demoApi(category) {
     const cats = [
       ["food", "อาหารและเครื่องดื่ม", "🍜", ["#ff7a45", "#ffc94a"]],
       ["tech", "มือถือและเทคโนโลยี", "📱", ["#4f7cff", "#7ee2ff"]],
@@ -217,12 +154,11 @@
       }));
     });
     const top3 = Object.values(all).flat().sort((a, b) => b.view_count - a.view_count).slice(0, 3);
-    const unlocked = !!email && email.endsWith("@demo.com"); // demo: any @demo.com email counts as a donor
     const out = {
       categories: cats.map(([id, name_th, emoji]) => ({ id, name_th, emoji })),
       top3, updatedAt: top3[0].scraped_at,
     };
-    if (category) out.category = { id: category, items: all[category].slice(0, unlocked ? 10 : 3), total: 10, unlocked };
+    if (category) out.category = { id: category, items: all[category] || [] };
     return new Promise((r) => setTimeout(() => r(out), 250));
   }
 
@@ -233,13 +169,13 @@
     if (!c) return;
     const trend = id === "trending";
     const name = trend ? "โฆษณามาแรง" : c.name_th.startsWith("โฆษณา") ? c.name_th : `โฆษณา${c.name_th}`;
-    const suffix = trend ? " ยอดวิวพุ่งต่อวัน" : " ยอดวิวสูงสุด";
+    const suffix = trend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด";
     const h1 = document.querySelector(".page-title"), intro = document.querySelector(".intro");
     if (h1) h1.textContent = `${c.emoji} ${name}${suffix}`;
     if (intro) intro.textContent = trend
-      ? "โฆษณาไทยจากช่องทางการของแบรนด์ เรียงตามยอดวิวที่เพิ่มขึ้นต่อวัน อัปเดตทุกวัน — อันดับ 1–3 ดูฟรี"
-      : `${name} 10 อันดับ จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน — อันดับ 1–3 ดูฟรี`;
-    document.title = `${name}${trend ? " ยอดวิวพุ่งต่อวัน" : " ยอดวิวสูงสุด 10 อันดับ"} — แอดชาร์ต AdChart TH`;
+      ? "โฆษณาไทยที่เผยแพร่ใน 90 วันล่าสุด จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน"
+      : `${name} 10 อันดับ จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`;
+    document.title = `${name}${trend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด 10 อันดับ"} — แอดชาร์ต AdChart TH`;
   }
 
   if (DEMO) $("#demoBanner").hidden = false;

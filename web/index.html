@@ -39,7 +39,7 @@
     <div class="demo-banner" id="demoBanner" hidden>โหมดตัวอย่าง — ข้อมูลจำลอง ยังไม่ได้เชื่อมฐานข้อมูล</div>
 
     <h1 class="page-title"><!--SSR:H1-->ชาร์ตโฆษณาไทย ยอดวิวสูงสุด<!--/SSR:H1--></h1>
-    <p class="intro"><!--SSR:INTRO-->แอดชาร์ตจัดอันดับโฆษณาไทยจากช่องทางการของแบรนด์ ตามยอดวิวจริง แยกหมวดอาหาร มือถือ รถยนต์ ความงาม ธนาคาร เกม ช้อปปิ้ง แอปเดลิเวอรี่ ท่องเที่ยว บ้าน สุขภาพ และโฆษณาซึ้ง พร้อมหมวดมาแรงที่ยอดวิวพุ่งเร็วที่สุด อัปเดตอัตโนมัติทุกวัน<!--/SSR:INTRO--></p>
+    <p class="intro"><!--SSR:INTRO-->แอดชาร์ตจัดอันดับโฆษณาไทยจากช่องทางการของแบรนด์ ตามยอดวิวจริง แยกหมวดอาหาร มือถือ รถยนต์ ความงาม ธนาคาร เกม ช้อปปิ้ง แอปเดลิเวอรี่ ท่องเที่ยว บ้าน สุขภาพ และโฆษณาซึ้ง พร้อมหมวดมาแรงที่รวมโฆษณาใหม่ใน 90 วันล่าสุด ดูครบทุกอันดับฟรี อัปเดตทุกวัน<!--/SSR:INTRO--></p>
 
     <section aria-labelledby="h-top">
       <h2 id="h-top" class="h">🔥 3 โฆษณายอดวิวสูงสุดของเว็บ</h2>
@@ -51,10 +51,17 @@
       <nav class="chips" id="chips" aria-label="หมวดหมู่"><!--SSR:CHIPS--></nav>
       <div id="ranking" class="ranking" aria-live="polite"><!--SSR:LIST--></div>
     </section>
+
+    <section class="support" aria-label="สนับสนุนเว็บ">
+      <p>ดูได้ครบทุกอันดับฟรี ถ้าชอบเว็บนี้ ช่วยค่าดูแลเว็บได้ตามสะดวก</p>
+      <button class="btn primary" type="button" data-open-donate>☕ สนับสนุนเว็บ</button>
+    </section>
   </main>
 
   <footer class="foot wrap">
-    อัปเดตอันดับอัตโนมัติทุกวัน · ยอดวิวจาก YouTube เป็นหลัก · กดการ์ดเพื่อดูโฆษณา
+    อัปเดตทุกวัน · กดการ์ดเพื่อดูโฆษณา
+    <br />ข้อมูลและยอดวิวของคลิป YouTube มาจาก <a href="https://www.youtube.com" target="_blank" rel="noopener">YouTube</a> API Services การจัดหมวดและคัดเลือกเป็นของแอดชาร์ต ไม่เกี่ยวข้องกับ YouTube ถ้ามีคลิปจากเว็บอื่น ยอดวิวมาจาก Brave Search ไม่ใช่ YouTube
+    <br />การใช้เว็บนี้ถือว่ายอมรับ <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">ข้อกำหนดของ YouTube</a> และ <a href="privacy.html">นโยบายความเป็นส่วนตัว</a>
     <br /><a href="contact.html">ติดต่อเรา</a>
     <div class="site-stats" id="siteStats" aria-label="สถิติการเข้าชมเว็บ" hidden></div>
   </footer>
@@ -62,19 +69,12 @@
   <!-- donate sheet -->
   <dialog id="donate" class="sheet">
     <form method="dialog" class="sheet-close"><button aria-label="ปิด">✕</button></form>
-    <h3>☕ ปลดล็อกอันดับ 4–10</h3>
-    <p class="muted">บริจาคเท่าไหร่ก็ได้ เพื่อดูอันดับครบทุกหมวด <b id="unlockDays">30</b> วัน</p>
-    <label class="field">
-      <span>อีเมลที่ใช้บริจาค</span>
-      <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" required />
-    </label>
+    <h3>☕ สนับสนุนแอดชาร์ต</h3>
+    <p class="muted">บริจาคเท่าไหร่ก็ได้ตามสะดวก ช่วยค่าดูแลเว็บ ทุกอันดับดูฟรีเหมือนเดิมไม่ว่าจะบริจาคหรือไม่</p>
     <div class="pay">
-      <a id="kofiBtn" class="btn kofi" target="_blank" rel="noopener">☕ บริจาคผ่าน Ko-fi</a>
+      <a id="kofiBtn" class="btn kofi" target="_blank" rel="noopener">☕ Ko-fi</a>
       <a id="stripeBtn" class="btn stripe" target="_blank" rel="noopener">💳 บัตร / Stripe</a>
     </div>
-    <p class="hint">บริจาคเสร็จแล้ว กลับมากดปุ่มด้านล่าง (ใช้อีเมลเดียวกับที่บริจาค)</p>
-    <button id="checkBtn" class="btn primary" type="button">ฉันบริจาคแล้ว — ปลดล็อก</button>
-    <p id="msg" class="msg" role="status"></p>
   </dialog>
 
   <script src="config.js"></script>
