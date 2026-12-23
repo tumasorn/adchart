@@ -10,6 +10,12 @@
   const viewsHTML = (n) => `${fmt(n)}<small>วิว</small>`;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safeUrl = (u) => (/^https:\/\//i.test(u) ? u : "#");
+  // YouTube thumbnails in the size actually shown: 320px 16:9 (mqdefault), plus 480px for the big #1 card
+  // (same helper in build/prerender.mjs)
+  const img = (url, big) => {
+    const small = url.replace(/^(https:\/\/i\.ytimg\.com\/vi\/[^/]+\/)hqdefault\.jpg/, "$1mqdefault.jpg");
+    return `src="${esc(small)}"` + (big && small !== url ? ` srcset="${esc(small)} 320w, ${esc(url)} 480w" sizes="(min-width: 640px) 340px, 100vw"` : "");
+  };
 
   let state = { categories: [], current: "" };
 
@@ -26,9 +32,9 @@
     const el = $("#top3");
     if (!list?.length) { el.innerHTML = `<div class="empty">ยังไม่มีข้อมูล — ระบบจะเก็บข้อมูลรอบแรกเร็ว ๆ นี้</div>`; return; }
     el.innerHTML = list.map((a, i) => `
-      <a class="card r${i + 1}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener" aria-label="อันดับ ${i + 1}: ${esc(a.title)}">
+      <a class="card r${i + 1}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
         <div class="thumb">
-          <img src="${esc(a.thumbnail_url)}" alt="${esc(a.title)}" loading="${i ? "lazy" : "eager"}" />
+          <img ${img(a.thumbnail_url, !i)} alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} />
           <span class="badge">#${i + 1}</span>
           <span class="play" aria-hidden="true">▶</span>
         </div>
@@ -40,6 +46,7 @@
   }
 
   function renderChips() {
+    if (!state.categories.length) return; // keep the pre-rendered chips until data arrives
     $("#chips").innerHTML = state.categories.map((c) => `
       <button class="chip" type="button" data-id="${esc(c.id)}" aria-pressed="${c.id === state.current}">
         ${esc(c.emoji)} ${esc(c.name_th)}
@@ -49,7 +56,7 @@
   const rowHTML = (a) => `
     <a class="row r${a.rank}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
       <span class="n">${a.rank}</span>
-      <span class="t"><img src="${esc(a.thumbnail_url)}" alt="${esc(a.title)}" loading="lazy" /></span>
+      <span class="t"><img ${img(a.thumbnail_url)} alt="" loading="lazy" /></span>
       <span class="meta">
         <div class="v">${viewsHTML(a.view_count)}</div>
         <div class="tt">${esc(a.title)}</div>
@@ -84,25 +91,27 @@
 
   // ---------- flow ----------
   let seq = 0; // only the latest request may render (a slow earlier one must not overwrite it)
-  async function load(category) {
+  async function load(category, keep) {
     const my = ++seq;
     state.current = category;
     renderChips();
-    $("#ranking").innerHTML = `<div class="skel" style="height:280px"></div>`;
+    if (!keep) $("#ranking").innerHTML = `<div class="skel" style="height:280px"></div>`;
     try {
       const d = await api(category);
       if (my !== seq) return d;
       if (!state.categories.length) {
         state.categories = d.categories || [];
-        if (!category && state.categories[0]) return load(state.categories[0].id);
+        if (!category && state.categories[0]) return load(state.categories[0].id, keep);
       }
       renderTop3(d.top3);
       renderUpdated(d.updatedAt);
       renderChips();
+      const open = keep && $("#ranking .more")?.open;
       renderRanking(d.category);
+      if (open && $("#ranking .more")) $("#ranking .more").open = true;
       return d;
     } catch (e) {
-      if (my !== seq) return;
+      if (my !== seq || (keep && $("#ranking .row"))) return;
       $("#ranking").innerHTML = `<div class="empty">${esc(e.message)} <br><button class="btn primary" style="margin-top:12px" onclick="location.reload()">ลองใหม่</button></div>`;
     }
   }
@@ -184,5 +193,5 @@
 
   if (DEMO) $("#demoBanner").hidden = false;
   // category pages (food.html, car.html…) are pre-rendered at build time with data-category set
-  load(document.body.dataset.category || "");
+  load(document.body.dataset.category || "", document.body.dataset.ssr === "1");
 })();

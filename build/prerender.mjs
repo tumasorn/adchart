@@ -33,17 +33,22 @@ try {
 
 const cats = home.categories;
 const label = (c) => c.id === "trending" ? "โฆษณามาแรง" : c.name_th.startsWith("โฆษณา") ? c.name_th : `โฆษณา${c.name_th}`;
+// same helper as web/app.js
+const img = (url, big) => {
+  const small = url.replace(/^(https:\/\/i\.ytimg\.com\/vi\/[^/]+\/)hqdefault\.jpg/, "$1mqdefault.jpg");
+  return `src="${esc(small)}"` + (big && small !== url ? ` srcset="${esc(small)} 320w, ${esc(url)} 480w" sizes="(min-width: 640px) 340px, 100vw"` : "");
+};
 const views = (a) => `${fmt(a.view_count)}<small>วิว</small>`;
 
 const card = (a, i) => `
       <a class="card r${i + 1}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
-        <div class="thumb"><img src="${esc(a.thumbnail_url)}" alt="${esc(a.title)}" loading="${i ? "lazy" : "eager"}" /><span class="badge">#${i + 1}</span></div>
+        <div class="thumb"><img ${img(a.thumbnail_url, !i)} alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} /><span class="badge">#${i + 1}</span></div>
         <div class="card-body"><div class="views">${views(a)}</div><div class="title">${esc(a.title)}</div></div>
       </a>`;
 const row = (a) => `
       <a class="row r${a.rank}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
         <span class="n">${a.rank}</span>
-        <span class="t"><img src="${esc(a.thumbnail_url)}" alt="${esc(a.title)}" loading="lazy" /></span>
+        <span class="t"><img ${img(a.thumbnail_url)} alt="" loading="lazy" /></span>
         <span class="meta"><div class="v">${views(a)}</div><div class="tt">${esc(a.title)}</div></span>
       </a>`;
 const chips = (current) => cats.map((c) =>
@@ -62,7 +67,9 @@ const itemList = (name, items) => ({
 // could see new HTML with an old stylesheet. Every build stamps the asset links with a version.
 const BUILD = Date.now().toString(36);
 const stamp = (html) => html.replace(/(href|src)="(style\.css|app\.js|config\.js|stats\.js)"/g, `$1="$2?v=${BUILD}"`);
-const tpl = stamp(await readFile(`${SRC}/index.html`, "utf8"));
+const css = (await readFile(`${SRC}/style.css`, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\n\s*/g, "\n");
+const tpl = stamp((await readFile(`${SRC}/index.html`, "utf8"))
+  .replace('<link rel="stylesheet" href="style.css" />', () => `<style>${css}</style>`));
 await writeFile(`${OUT}/contact.html`, stamp(await readFile(`${SRC}/contact.html`, "utf8")));
 await writeFile(`${OUT}/privacy.html`, stamp(await readFile(`${SRC}/privacy.html`, "utf8")));
 const urls = [];
