@@ -72,6 +72,9 @@
       <span class="meta"><div class="bar" style="width:40%"></div><div class="bar" style="width:80%"></div></span>
     </div>`;
 
+  // keep in step with categories.max_per_channel in the database
+  const MAX_PER_BRAND = { beauty: 2, emotion: 3, game: 3, shopping: 3, apps: 3 };
+
   function renderRanking(cat) {
     const el = $("#ranking");
     if (!cat || !cat.items?.length) {
@@ -81,7 +84,8 @@
       return;
     }
     const note = cat.id === "trending" ? "เรียงตามยอดวิวที่เพิ่มขึ้นต่อวัน"
-      : cat.id === "youtube" ? "ค้นหาและนับยอดวิวจาก YouTube โดยตรง (ช่องทางการของแบรนด์)" : "";
+      : cat.id === "youtube" ? "ค้นหาและนับยอดวิวจาก YouTube โดยตรง (ช่องทางการของแบรนด์)"
+      : MAX_PER_BRAND[cat.id] ? `ไม่เกิน ${MAX_PER_BRAND[cat.id]} โฆษณาต่อช่อง เพื่อให้เห็นหลายแบรนด์ (เกินได้ถ้ายังไม่ครบ 10 อันดับ)` : "";
     let html = (note ? `<p class="note">${note}</p>` : "") + cat.items.map(rowHTML).join("");
     const hidden = Math.max(0, (cat.total || 10) - cat.items.length);
     if (!cat.unlocked && hidden > 0) {

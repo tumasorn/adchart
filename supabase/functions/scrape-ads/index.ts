@@ -87,15 +87,35 @@ async function ytSearch(query: string): Promise<any[]> {
   return out;
 }
 
-async function ytTopTen(query: string, match: string | null, exclude: Set<string> = new Set()) {
+// categories.min_views drops clips almost nobody watched; categories.max_per_channel stops one brand
+// from filling a list. If the capped list has fewer than 10, the best of the remaining ads fill it up.
+function topRows(pool: any[], minViews = 0, maxPerChannel: number | null = null): Row[] {
+  const ok = pool.filter((x) => x.view_count >= minViews);
+  const perChannel = new Map<string, number>(), first: any[] = [], extra: any[] = [];
+  for (const x of ok) { // pool is sorted by views, so each channel keeps its most-viewed ads
+    const n = perChannel.get(x.channel) ?? 0;
+    perChannel.set(x.channel, n + 1);
+    (maxPerChannel && n >= maxPerChannel ? extra : first).push(x);
+  }
+  return [...first, ...extra].slice(0, 10).sort((a, b) => b.view_count - a.view_count)
+    .map(({ published_at: _p, ...x }, i) => ({ ...x, rank: i + 1 }));
+}
+
+async function ytTopTen(query: string, match: string | null, exclude: Set<string> = new Set(),
+  minViews = 0, maxPerChannel: number | null = null) {
   if (!YT_KEY) throw new Error("YOUTUBE_API_KEY secret not set");
   const pool = pick(await ytSearch(query), match ? new RegExp(match, "i") : null, exclude).map(({ raw: _raw, ...x }) => x);
-  const top: Row[] = pool.slice(0, 10).map(({ published_at: _p, ...x }, i) => ({ ...x, rank: i + 1 }));
-  return { top, pool };
+  return { top: topRows(pool, minViews, maxPerChannel), pool };
 }
 
 // ---------- trending ("มาแรง"): views gained per day ----------
 const TRENDING = "trending";
+// the general "ads on YouTube" category is a different view of the same ads, so it neither skips ads
+// shown elsewhere nor takes ads away from theme categories
+const GENERAL = "youtube";
+// theme categories have no brand list of their own (e.g. โฆษณาซึ้ง)
+const isTheme = (c: any) => !c.brands && c.id !== TRENDING && c.id !== GENERAL;
+const CAT_COLS = "id, query, match, brands, source, min_views, max_per_channel";
 const bangkokDay = (offsetDays = 0) =>
   new Date(Date.now() + 7 * 3600e3 + offsetDays * 864e5).toISOString().slice(0, 10);
 
@@ -280,15 +300,18 @@ function pick(results: any[], fits: RegExp | null, exclude: Set<string> = new Se
 }
 
 // Tuning helper: per search, how many results came back and why each was dropped. Writes nothing.
-async function dryRun(db: ReturnType<typeof admin>, id: string, queryOverride: string | null) {
-  const { data: all } = await db.from("categories").select("id, query, match, brands, source");
-  const cat = (all ?? []).find((c) => c.id === id);
+// `set` tries unsaved settings: {"query","source","match","brands","min_views","max_per_channel"}
+async function dryRun(db: ReturnType<typeof admin>, id: string, set: Record<string, any>) {
+  const { data: all } = await db.from("categories").select(CAT_COLS);
+  const cat: any = (all ?? []).find((c: any) => c.id === id);
   if (!cat) return json({ error: "no such category" }, 404);
-  OFFICIAL = new RegExp((all ?? []).map((c) => c.brands).filter(Boolean).join("|"), "i");
+  for (const k of ["query", "source", "match", "brands", "min_views", "max_per_channel"]) if (k in set) cat[k] = set[k];
+  OFFICIAL = new RegExp((all ?? []).map((c: any) => c.brands).filter(Boolean).join("|"), "i");
   const fits = cat.match ? new RegExp(cat.match, "i") : null;
-  const out: unknown[] = [];
-  for (const q of (queryOverride ?? cat.query).split(";").map((s: string) => s.trim()).filter(Boolean).slice(0, 4)) {
+  const out: unknown[] = [], found: any[] = [];
+  for (const q of cat.query.split(";").map((s: string) => s.trim()).filter(Boolean).slice(0, 4)) {
     const res = cat.source === "youtube" ? await ytSearch(q) : await page(q, 0, id === TRENDING ? "pm" : "");
+    found.push(...res);
     const kept: string[] = [], dropped: Record<string, string[]> = {};
     for (const x of res) {
       const title = String(x.title ?? "").replace(/\s*[-|–]\s*(YouTube|TikTok|Facebook|Vimeo|Dailymotion)\s*$/i, "").trim();
@@ -302,7 +325,10 @@ async function dryRun(db: ReturnType<typeof admin>, id: string, queryOverride: s
     out.push({ q, results: res.length, kept, dropped: Object.fromEntries(Object.entries(dropped).map(([k, v]) => [k, v.slice(0, 12)])) });
     await new Promise((ok) => setTimeout(ok, 1100));
   }
-  return json({ dry: true, id, out });
+  const exclude = isTheme(cat) ? await shownElsewhere(db, id, [GENERAL]) : new Set<string>();
+  const top = topRows(pick(found, fits, exclude), cat.min_views ?? 0, cat.max_per_channel)
+    .map((x) => `${x.rank} | ${x.channel} | ${x.view_count} | ${x.title.slice(0, 80)} | ${x.url.slice(-11)}`);
+  return json({ dry: true, id, top, out });
 }
 
 Deno.serve(async (req) => {
@@ -317,22 +343,17 @@ Deno.serve(async (req) => {
 
   // optional body:
   //   {"only":"game"}                         re-scrape one category
-  //   {"only":"food","dry":true,"query":"…"}  try searches for one category: report kept/dropped, save nothing
+  //   {"only":"food","dry":true,"query":"…"}  try settings for one category: report the resulting top 10, save nothing
   const body = await req.json().catch(() => ({}));
   const only = typeof body?.only === "string" ? body.only : "";
-  if (only && body?.dry) return dryRun(db, only, typeof body.query === "string" ? body.query : null);
-  const { data: all, error } = await db.from("categories").select("id, query, match, brands, source");
+  if (only && body?.dry) return dryRun(db, only, body);
+  const { data: all, error } = await db.from("categories").select(CAT_COLS);
   if (error) return json({ error: error.message }, 500);
   const brandList = (all ?? []).map((c) => c.brands).filter(Boolean).join("|");
   if (!brandList) return json({ error: "no brands configured in categories.brands" }, 500);
   OFFICIAL = new RegExp(brandList, "i");
   // theme categories (no brand list of their own, e.g. โฆษณาซึ้ง) run last and skip ads that
   // another category already shows, so the same ad isn't listed in two categories
-  // the general YouTube category (source 'youtube', no brand list) is a different view of the same ads
-  // (ranked by YouTube's own search), so it neither skips ads shown elsewhere nor takes ads away from
-  // theme categories. YouTube-sourced BRAND categories (shopping, apps, ...) count like any other.
-  const ytCats = (all ?? []).filter((c) => c.source === "youtube" && !c.brands).map((c) => c.id);
-  const isTheme = (c: any) => !c.brands && c.id !== TRENDING && c.source !== "youtube";
   const cats = (only ? (all ?? []).filter((c) => c.id === only) : [...(all ?? [])])
     .sort((a, b) => Number(isTheme(a)) - Number(isTheme(b)));
 
@@ -343,9 +364,9 @@ Deno.serve(async (req) => {
     try {
       // trending's own searches (if any) look at the past month only; they just feed the snapshot pool
       const isTrend = c.id === TRENDING;
-      const exclude = isTheme(c) ? await shownElsewhere(db, c.id, ytCats) : new Set<string>();
+      const exclude = isTheme(c) ? await shownElsewhere(db, c.id, [GENERAL]) : new Set<string>();
       const { top, pool } = c.source === "youtube"
-        ? await ytTopTen(c.query, c.match, exclude)
+        ? await ytTopTen(c.query, c.match, exclude, c.min_views, c.max_per_channel)
         : await topTen(c.query, c.match, isTrend ? "pm" : "", exclude);
       if (!isTrend) {
         const { error: e } = await db.rpc("replace_category_ads", { p_category: c.id, p_rows: top });
