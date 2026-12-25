@@ -17,6 +17,10 @@ function latestOnly<T extends Ad>(rows: T[]): T[] {
   return rows.filter((r) => Date.parse(latest.get(r.category_id)!) - Date.parse(r.scraped_at) < 60_000);
 }
 
+// The owner doesn't count brand music videos as ads. categories.match drops them when scraping
+// (migrations/020); this also hides rows stored before that.
+const MUSIC_VIDEO = /\bMV\b|music\s*video|มิวสิ[กค]\s*วิ?ดีโอ|เอ็มวี/i;
+
 // Brands upload the same ad more than once (or in several cuts) under one title, which reads as a
 // repeat in a list: show only the most viewed one per channel + title, and close the gap in the ranks.
 // Rows must arrive in rank order.
@@ -46,7 +50,8 @@ Deno.serve(async (req) => {
     db.from("ads").select(COLS).limit(1000),
   ]);
   if (catsQ.error || adsQ.error) return json({ error: "db" }, 500);
-  const ads = latestOnly((adsQ.data ?? []) as (Ad & Record<string, unknown>)[]);
+  const ads = latestOnly((adsQ.data ?? []) as (Ad & Record<string, unknown>)[])
+    .filter((a) => !MUSIC_VIDEO.test(a.title));
 
   // site-wide top 3, de-duplicated by video (same ad can rank in two categories)
   const seen = new Set<string>();
