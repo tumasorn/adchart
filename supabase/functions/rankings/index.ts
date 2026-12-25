@@ -7,7 +7,7 @@ import { admin, cors, json } from "../_shared/util.ts";
 
 const COLS = "rank, video_id, title, channel, thumbnail_url, url, view_count, scraped_at, category_id";
 
-type Ad = { rank: number; video_id: string; view_count: number; scraped_at: string; category_id: string };
+type Ad = { rank: number; video_id: string; title: string; channel: string; view_count: number; scraped_at: string; category_id: string };
 
 // keep only rows from each category's latest scrape (drops leftover ranks from older days)
 function latestOnly<T extends Ad>(rows: T[]): T[] {
@@ -15,6 +15,19 @@ function latestOnly<T extends Ad>(rows: T[]): T[] {
   for (const r of rows) if ((latest.get(r.category_id) ?? "") < r.scraped_at) latest.set(r.category_id, r.scraped_at);
   // rows written in the same scrape share a transaction timestamp; allow 1 minute of slack
   return rows.filter((r) => Date.parse(latest.get(r.category_id)!) - Date.parse(r.scraped_at) < 60_000);
+}
+
+// Brands upload the same ad more than once (or in several cuts) under one title, which reads as a
+// repeat in a list: show only the most viewed one per channel + title, and close the gap in the ranks.
+// Rows must arrive in rank order.
+function uniqueTitles<T extends Ad>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    // ignore case, spaces, punctuation and emoji; keep letters, Thai vowel/tone marks and digits
+    const title = String(r.title).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+    const key = title ? `${r.channel}\n${title}` : r.video_id;
+    return !seen.has(key) && !!seen.add(key);
+  }).map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
 Deno.serve(async (req) => {
@@ -47,7 +60,7 @@ Deno.serve(async (req) => {
   };
 
   if (category) {
-    const rows = ads.filter((a) => a.category_id === category).sort((a, b) => a.rank - b.rank);
+    const rows = uniqueTitles(ads.filter((a) => a.category_id === category).sort((a, b) => a.rank - b.rank));
     out.category = { id: category, items: rows, total: rows.length, unlocked: true };
   }
 
