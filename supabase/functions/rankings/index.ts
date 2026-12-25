@@ -18,8 +18,9 @@ function latestOnly<T extends Ad>(rows: T[]): T[] {
 }
 
 // The owner doesn't count brand music videos as ads. categories.match drops them when scraping
-// (migrations/020); this also hides rows stored before that.
-const MUSIC_VIDEO = /\bMV\b|music\s*video|มิวสิ[กค]\s*วิ?ดีโอ|เอ็มวี/i;
+// (migrations/020); this also hides rows stored before that. "Vale Vale" (Alok x Free Fire) is a
+// song whose title does not say so (migrations/021).
+const MUSIC_VIDEO = /\bMV\b|music\s*video|มิวสิ[กค]\s*วิ?ดีโอ|เอ็มวี|vale\W*vale/i;
 
 // Brands upload the same ad more than once (or in several cuts) under one title, which reads as a
 // repeat in a list: show only the most viewed one per channel + title, and close the gap in the ranks.
