@@ -140,9 +140,10 @@ function youtubeId(url: string): string | null {
 async function takenByThemes(db: ReturnType<typeof admin>, c: any, all: any[]): Promise<Set<string>> {
   const themes = all.filter(isTheme).map((t) => t.id);
   if (isTheme(c) || c.id === GENERAL || c.id === TRENDING || !themes.length) return new Set();
-  const { data, error } = await db.from("ads").select("url").in("category_id", themes);
+  const { data, error } = await db.from("ads").select("url, title, channel").in("category_id", themes);
   if (error) throw error;
-  return new Set((data ?? []).map((a) => videoKey(a.url)));
+  // both keys: another upload of a theme's ad must not show up in a brand category either
+  return new Set((data ?? []).flatMap((a) => [videoKey(a.url), titleKey(a.channel, a.title, a.url)]));
 }
 
 // one standard link per YouTube video (youtube.com / www / m. / youtu.be all become the same),
@@ -152,6 +153,14 @@ const canonicalUrl = (url: string) => {
   return id ? `https://www.youtube.com/watch?v=${id}` : url;
 };
 const videoKey = (url: string) => youtubeId(url) ?? url;
+
+// Brands upload the same ad more than once under one title, which reads as a repeat in a list: keep
+// only the most viewed one per channel + title, so the next ad moves up. (Same rule as uniqueTitles()
+// in the rankings function: ignore case, spaces, punctuation and emoji.)
+const titleKey = (channel: string, title: string, url: string) => {
+  const t = String(title).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+  return t ? `${channel}\n${t}` : videoKey(url);
+};
 
 function pick(results: any[], fits: RegExp | null, exclude: Set<string> = new Set()) {
   const seen = new Set<string>(exclude);
@@ -167,9 +176,14 @@ function pick(results: any[], fits: RegExp | null, exclude: Set<string> = new Se
       view_count: Number(x.video?.views ?? 0),
     }))
     .filter((x) => /^https:\/\//.test(x.url) && x.view_count > 0 && x.thumbnail_url && !NOT_AD.test(x.title) &&
-      (!fits || fits.test(`${x.title} ${x.channel}`)) && isOfficial(x.channel) &&
-      !seen.has(videoKey(x.url)) && !!seen.add(videoKey(x.url)))
-    .sort((a, b) => b.view_count - a.view_count);
+      (!fits || fits.test(`${x.title} ${x.channel}`)) && isOfficial(x.channel))
+    .sort((a, b) => b.view_count - a.view_count) // most viewed first, so that upload is the one kept
+    .filter((x) => {
+      const video = videoKey(x.url), title = titleKey(x.channel, x.title, x.url);
+      if (seen.has(video) || seen.has(title)) return false;
+      seen.add(video).add(title);
+      return true;
+    });
 }
 
 // Tuning helper: per search, how many results came back and why each was dropped. Writes nothing.
