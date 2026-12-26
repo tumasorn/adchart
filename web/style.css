@@ -121,6 +121,15 @@ a.row:hover, a.row:focus-visible { border-color: var(--accent); outline: none; }
 .more[open] summary::after { content: " ▴"; }
 .more .row { margin-top: 10px; }
 
+/* share row under the ranking */
+.share { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 16px; }
+.share span { width: 100%; text-align: center; color: var(--muted); font-size: 13px; }
+.share button {
+  border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 14px;
+  min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+}
+.share button:hover, .share button:focus-visible { border-color: var(--accent); }
+
 /* voluntary support strip */
 .support { margin-top: 24px; padding: 18px 16px; text-align: center; background: var(--surface); border-radius: 14px; }
 .support p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }

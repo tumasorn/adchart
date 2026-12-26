@@ -21,14 +21,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://i.ytimg.com" />
-  <!-- the web font is requested only after the first paint, so text and pictures never wait for it -->
+  <!-- the web font is requested only after the page has loaded, so its files never compete with the
+       text and pictures for a phone's connection -->
   <script>
-    requestAnimationFrame(() => setTimeout(() => {
+    addEventListener("load", () => setTimeout(() => {
       const l = document.createElement("link");
       l.rel = "stylesheet";
       l.href = "https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap";
       document.head.appendChild(l);
-    }));
+    }, 300));
   </script>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" /></noscript>
   <link rel="stylesheet" href="style.css" />
@@ -60,6 +61,13 @@
       <h2 id="h-cat" class="h">เลือกหมวดหมู่</h2>
       <nav class="chips" id="chips" aria-label="หมวดหมู่"><!--SSR:CHIPS--></nav>
       <div id="ranking" class="ranking" aria-live="polite"><!--SSR:LIST--></div>
+      <div class="share" role="group" aria-label="แชร์หน้านี้">
+        <span>แชร์อันดับนี้</span>
+        <button type="button" data-share="line">LINE</button>
+        <button type="button" data-share="facebook">Facebook</button>
+        <button type="button" data-share="x">X</button>
+        <button type="button" data-share="copy">คัดลอกลิงก์</button>
+      </div>
     </section>
 
     <section class="support" aria-label="สนับสนุนเว็บ">

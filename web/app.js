@@ -124,7 +124,32 @@
     dlg.showModal();
   }
 
+  // ---------- share ----------
+  // plain share links opened on tap: no third-party scripts or trackers on the page
+  const SHARE = {
+    line: (u) => `https://social-plugins.line.me/lineit/share?url=${u}`,
+    facebook: (u) => `https://www.facebook.com/sharer/sharer.php?u=${u}`,
+    x: (u, t) => `https://twitter.com/intent/tweet?url=${u}&text=${t}`,
+  };
+  async function share(btn) {
+    const url = location.origin + location.pathname; // without ?fbclid= and the like
+    const to = SHARE[btn.dataset.share];
+    if (to) {
+      window.open(to(encodeURIComponent(url), encodeURIComponent(document.title)), "_blank", "noopener");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      btn.textContent = "คัดลอกแล้ว ✓";
+      setTimeout(() => { btn.textContent = "คัดลอกลิงก์"; }, 2000);
+    } catch {
+      prompt("คัดลอกลิงก์นี้", url);
+    }
+  }
+
   document.addEventListener("click", (ev) => {
+    const shareBtn = ev.target.closest("[data-share]");
+    if (shareBtn) { share(shareBtn); return; }
     const chip = ev.target.closest(".chip");
     if (chip) {
       ev.preventDefault(); // pre-rendered chips are <a href="food.html"> links for crawlers
