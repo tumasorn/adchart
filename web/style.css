@@ -99,7 +99,7 @@ img { display: block; max-width: 100%; }
 }
 .search::placeholder { color: var(--muted); }
 .search:focus { border-color: var(--accent); outline: none; }
-.ranking[hidden], .share[hidden] { display: none; }
+.chips[hidden], .ranking[hidden], .share[hidden] { display: none; }
 .row .where { font-size: 12px; color: var(--muted); }
 
 /* ranking list */

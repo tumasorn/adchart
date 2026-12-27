@@ -138,6 +138,7 @@
 
   function showFound(on) {
     $("#found").hidden = !on;
+    $("#chips").hidden = on; // on a phone the 14 chips would push the results off the screen
     $("#ranking").hidden = on;
     $(".share").hidden = on;
   }
@@ -203,8 +204,6 @@
         history.replaceState(null, "", `${chip.dataset.id}.html`);
       }
       const id = chip.dataset.id;
-      q.value = ""; // picking a category leaves the search results
-      showFound(false);
       load(id).then((d) => {
         if (document.body.dataset.ssr === "1" && state.current === id) retitle(id, d?.category?.items?.length);
       });
