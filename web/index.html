@@ -59,7 +59,9 @@
 
     <section aria-labelledby="h-cat" class="cat-section">
       <h2 id="h-cat" class="h">เลือกหมวดหมู่</h2>
+      <input class="search" id="q" type="search" placeholder="🔍 ค้นหาแบรนด์หรือชื่อโฆษณา" aria-label="ค้นหาแบรนด์หรือชื่อโฆษณา" autocomplete="off" enterkeyhint="search" />
       <nav class="chips" id="chips" aria-label="หมวดหมู่"><!--SSR:CHIPS--></nav>
+      <div id="found" class="ranking" aria-live="polite" hidden></div>
       <div id="ranking" class="ranking" aria-live="polite"><!--SSR:LIST--></div>
       <div class="share" role="group" aria-label="แชร์หน้านี้">
         <span>แชร์อันดับนี้</span>
@@ -78,6 +80,7 @@
 
   <footer class="foot wrap">
     อัปเดตทุกวัน · กดการ์ดเพื่อดูโฆษณา
+    <br />ยอดวิวเป็นยอดรวมของคลิป อาจรวมวิวจากการซื้อโฆษณาด้วย
     <br />ข้อมูลและยอดวิวของคลิป YouTube มาจาก <a href="https://www.youtube.com" target="_blank" rel="noopener">YouTube</a> API Services การจัดหมวดและคัดเลือกเป็นของแอดชาร์ต ไม่เกี่ยวข้องกับ YouTube ถ้ามีคลิปจากเว็บอื่น ยอดวิวมาจาก Brave Search ไม่ใช่ YouTube
     <br />การใช้เว็บนี้ถือว่ายอมรับ <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">ข้อกำหนดของ YouTube</a> และ <a href="privacy.html">นโยบายความเป็นส่วนตัว</a>
     <br /><a href="contact.html">ติดต่อเรา</a>

@@ -92,6 +92,16 @@ img { display: block; max-width: 100%; }
 }
 .chip[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent); font-weight: 600; }
 
+/* search: 16px text so phones don't zoom in on focus */
+.search {
+  width: 100%; max-width: 440px; min-height: 44px; margin: 0 0 10px; padding: 0 16px; font: inherit; font-size: 16px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+}
+.search::placeholder { color: var(--muted); }
+.search:focus { border-color: var(--accent); outline: none; }
+.ranking[hidden], .share[hidden] { display: none; }
+.row .where { font-size: 12px; color: var(--muted); }
+
 /* ranking list */
 .ranking { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
 .row {

@@ -3,6 +3,7 @@
 //   _site/index.html   home: site-wide top 3 + first category
 //   _site/<id>.html    one page per category (own title, description, canonical, JSON-LD)
 //   _site/sitemap.xml
+//   _site/search.json    every ranked ad, for the search box
 // If the API is unreachable the plain site is still published (markers are HTML comments).
 import { readFile, writeFile, cp } from "node:fs/promises";
 
@@ -136,6 +137,17 @@ for (const c of cats) {
     listCat: perCat[c.id],
   });
 }
+
+// search box index: every ranked ad once, listed under its own category rather than youtube/trending
+const mixed = ["youtube", "trending"];
+const found = new Map();
+for (const c of [...cats].sort((a, b) => mixed.includes(a.id) - mixed.includes(b.id))) {
+  for (const a of perCat[c.id]?.items ?? []) {
+    if (!found.has(a.url)) found.set(a.url, { title: a.title, channel: a.channel, url: a.url, thumbnail_url: a.thumbnail_url,
+      view_count: a.view_count, rank: a.rank, emoji: c.emoji, category: c.name_th });
+  }
+}
+await writeFile(`${OUT}/search.json`, JSON.stringify([...found.values()]));
 
 urls.push(SITE + "contact.html", SITE + "privacy.html");
 await writeFile(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>

@@ -116,6 +116,51 @@
     }
   }
 
+  // ---------- search ----------
+  // search.json is written at build time (build/prerender.mjs) and fetched only when someone searches
+  const q = $("#q");
+  const plain = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+  let index;
+  const loadIndex = () => (index ??= fetch("search.json")
+    .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+    .catch((e) => { index = undefined; throw e; })); // try again on the next keystroke
+
+  const foundHTML = (a) => `
+    <a class="row" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
+      <span class="n" aria-hidden="true">${esc(a.emoji)}</span>
+      <span class="t"><img ${img(a.thumbnail_url)} alt="" loading="lazy" /></span>
+      <span class="meta">
+        <div class="v">${viewsHTML(a.view_count)}</div>
+        <div class="tt">${esc(a.title)}</div>
+        <div class="where">อันดับ ${a.rank} · ${esc(a.category)}</div>
+      </span>
+    </a>`;
+
+  function showFound(on) {
+    $("#found").hidden = !on;
+    $("#ranking").hidden = on;
+    $(".share").hidden = on;
+  }
+
+  async function search() {
+    const text = q.value, key = plain(text);
+    showFound(!!key);
+    if (!key) return;
+    let html;
+    try {
+      const hits = (await loadIndex()).filter((a) => plain(a.title).includes(key) || plain(a.channel).includes(key))
+        .sort((a, b) => b.view_count - a.view_count);
+      html = hits.length
+        ? `<p class="note">พบ ${hits.length} โฆษณา${hits.length > 30 ? " (แสดง 30 ยอดวิวสูงสุด)" : ""}</p>` + hits.slice(0, 30).map(foundHTML).join("")
+        : `<div class="empty">ไม่พบ “${esc(text.trim())}” ในอันดับตอนนี้</div>`;
+    } catch {
+      html = `<div class="empty">ค้นหาไม่ได้ชั่วคราว ลองใหม่อีกครั้ง</div>`;
+    }
+    if (q.value === text) $("#found").innerHTML = html; // a slow download must not overwrite newer typing
+  }
+  q.addEventListener("focus", () => loadIndex().catch(() => {}));
+  q.addEventListener("input", search);
+
   // ---------- donate sheet ----------
   const dlg = $("#donate");
   function openDonate() {
@@ -158,6 +203,8 @@
         history.replaceState(null, "", `${chip.dataset.id}.html`);
       }
       const id = chip.dataset.id;
+      q.value = ""; // picking a category leaves the search results
+      showFound(false);
       load(id).then((d) => {
         if (document.body.dataset.ssr === "1" && state.current === id) retitle(id, d?.category?.items?.length);
       });
