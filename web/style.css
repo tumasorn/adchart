@@ -49,6 +49,15 @@ img { display: block; max-width: 100%; }
 .top3 .r2 .views, .top3 .r3 .views { font-size: 17px; }
 .top3 .r2 .card-body, .top3 .r3 .card-body { padding: 10px; }
 .top3 .r2 .title, .top3 .r3 .title { font-size: 12px; }
+/* phone: #1 is a short wide card (picture left, numbers right) so the ranking starts sooner */
+@media (max-width: 639px) {
+  .top3 .r1 { flex-direction: row; align-items: center; }
+  .top3 .r1 .thumb { width: 55%; flex: none; }
+  .top3 .r1 .card-body { min-width: 0; padding: 10px 12px; }
+  .top3 .r1 .views { font-size: 18px; }
+  .top3 .r1 .views small { display: block; margin: 0; }
+  .top3 .r1 .title { font-size: 12px; }
+}
 @media (min-width: 640px) {
   .top3 { grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .top3 .r1 { grid-column: auto; }
