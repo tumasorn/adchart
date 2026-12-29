@@ -41,23 +41,24 @@ const img = (url, big) => {
 };
 const views = (a) => `${fmt(a.view_count)}<small>วิว</small>`;
 
-const card = (a, i) => `
+const card = (a, i, below) => `
       <a class="card r${i + 1}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
-        <div class="thumb"><img ${img(a.thumbnail_url, !i)} alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} /><span class="badge">#${i + 1}</span></div>
+        <div class="thumb"><img ${img(a.thumbnail_url, !i)} alt="" ${i || below ? 'loading="lazy"' : 'fetchpriority="high"'} /><span class="badge">#${i + 1}</span></div>
         <div class="card-body"><div class="views">${views(a)}</div><div class="title">${esc(a.title)}</div></div>
       </a>`;
-const row = (a) => `
+// `first`: how many rows are on screen at once (category pages), so their pictures load right away
+const row = (a, i, first = 0) => `
       <a class="row r${a.rank}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
         <span class="n">${a.rank}</span>
-        <span class="t"><img ${img(a.thumbnail_url)} alt="" loading="lazy" /></span>
+        <span class="t"><img ${img(a.thumbnail_url)} alt="" ${i < first ? (i ? "" : 'fetchpriority="high"') : 'loading="lazy"'} /></span>
         <span class="meta"><div class="v">${views(a)}</div><div class="tt">${esc(a.title)}</div></span>
       </a>`;
 const chips = (current) => cats.map((c) =>
   `<a class="chip" href="${esc(c.id)}.html" data-id="${esc(c.id)}" aria-pressed="${c.id === current}">${esc(c.emoji)} ${esc(c.name_th)}</a>`).join("");
-const list = (cat) => {
+const list = (cat, first) => {
   if (!cat?.items?.length) return `<div class="empty">กำลังเก็บข้อมูล — อันดับจะขึ้นหลังรอบอัปเดตถัดไป</div>`;
   const items = cat.items;
-  return items.slice(0, 10).map(row).join("") + (items.length > 10 ? `<details class="more"><summary>ดูอันดับ 11${items.length > 11 ? `–${items.length}` : ""}</summary>${items.slice(10).map(row).join("")}</details>` : "");
+  return items.slice(0, 10).map((a, i) => row(a, i, first)).join("") + (items.length > 10 ? `<details class="more"><summary>ดูอันดับ 11${items.length > 11 ? `–${items.length}` : ""}</summary>${items.slice(10).map((a) => row(a, 10)).join("")}</details>` : "");
 };
 const itemList = (name, items) => ({
   "@type": "ItemList", name, numberOfItems: items.length,
@@ -74,6 +75,11 @@ const tpl = stamp((await readFile(`${SRC}/index.html`, "utf8"))
 await writeFile(`${OUT}/contact.html`, stamp(await readFile(`${SRC}/contact.html`, "utf8")));
 await writeFile(`${OUT}/privacy.html`, stamp(await readFile(`${SRC}/privacy.html`, "utf8")));
 const urls = [];
+
+// Category pages show that category's ranking first; the site-wide top 3 moves below it (the home page
+// keeps the top 3 on top). Someone arriving from search for "food ads" sees food ads straight away.
+const topFirst = /(<section aria-labelledby="h-top">[\s\S]*?<\/section>)(\s*)(<section aria-labelledby="h-cat"[\s\S]*?<\/section>)/;
+if (!topFirst.test(tpl)) throw new Error("index.html sections not found");
 
 function render({ id = "", file, title, desc, h1, intro, listCat }) {
   const url = SITE + (file === "index.html" ? "" : file);
@@ -93,7 +99,7 @@ function render({ id = "", file, title, desc, h1, intro, listCat }) {
   <meta property="og:locale" content="th_TH" />
   <meta property="og:site_name" content="แอดชาร์ต AdChart TH" />
   <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
-  let html = tpl
+  let html = (id ? tpl.replace(topFirst, "$3$2$1") : tpl)
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/(<meta name="description" content=")[^"]*/, `$1${esc(desc)}`)
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`)
@@ -104,9 +110,9 @@ function render({ id = "", file, title, desc, h1, intro, listCat }) {
     .replace('<body data-category="">', `<body data-category="${esc(id)}" data-ssr="1">`)
     .replace(/<!--SSR:H1-->[\s\S]*?<!--\/SSR:H1-->/, esc(h1))
     .replace(/<!--SSR:INTRO-->[\s\S]*?<!--\/SSR:INTRO-->/, esc(intro))
-    .replace("<!--SSR:TOP3-->", home.top3.map(card).join(""))
+    .replace("<!--SSR:TOP3-->", home.top3.map((a, i) => card(a, i, !!id)).join(""))
     .replace("<!--SSR:CHIPS-->", chips(id || cats[0]?.id))
-    .replace("<!--SSR:LIST-->", list(listCat));
+    .replace("<!--SSR:LIST-->", list(listCat, id ? 4 : 0));
   return writeFile(`${OUT}/${file}`, html);
 }
 

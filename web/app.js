@@ -31,10 +31,11 @@
   function renderTop3(list) {
     const el = $("#top3");
     if (!list?.length) { el.innerHTML = `<div class="empty">ยังไม่มีข้อมูล — ระบบจะเก็บข้อมูลรอบแรกเร็ว ๆ นี้</div>`; return; }
+    const below = !!document.body.dataset.category; // category pages put these cards under the ranking
     el.innerHTML = list.map((a, i) => `
       <a class="card r${i + 1}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
         <div class="thumb">
-          <img ${img(a.thumbnail_url, !i)} alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} />
+          <img ${img(a.thumbnail_url, !i)} alt="" ${i || below ? 'loading="lazy"' : 'fetchpriority="high"'} />
           <span class="badge">#${i + 1}</span>
           <span class="play" aria-hidden="true">▶</span>
         </div>
