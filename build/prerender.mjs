@@ -51,7 +51,7 @@ const row = (a, i, first = 0) => `
       <a class="row r${a.rank}" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">
         <span class="n">${a.rank}</span>
         <span class="t"><img ${img(a.thumbnail_url)} alt="" ${i < first ? (i ? "" : 'fetchpriority="high"') : 'loading="lazy"'} /></span>
-        <span class="meta"><div class="v">${views(a)}</div><div class="tt">${esc(a.title)}</div></span>
+        <span class="meta"><div class="v">${views(a)}</div><div class="tt">${esc(a.title)}</div>${a.channel ? `<div class="ch">${esc(a.channel)}</div>` : ""}</span>
       </a>`;
 const chips = (current) => cats.map((c) =>
   `<a class="chip" href="${esc(c.id)}.html" data-id="${esc(c.id)}" aria-pressed="${c.id === current}">${esc(c.emoji)} ${esc(c.name_th)}</a>`).join("");

@@ -61,6 +61,7 @@
       <span class="meta">
         <div class="v">${viewsHTML(a.view_count)}</div>
         <div class="tt">${esc(a.title)}</div>
+        ${a.channel ? `<div class="ch">${esc(a.channel)}</div>` : ""}
       </span>
     </a>`;
 
@@ -133,6 +134,7 @@
       <span class="meta">
         <div class="v">${viewsHTML(a.view_count)}</div>
         <div class="tt">${esc(a.title)}</div>
+        ${a.channel ? `<div class="ch">${esc(a.channel)}</div>` : ""}
         <div class="where">อันดับ ${a.rank} · ${esc(a.category)}</div>
       </span>
     </a>`;
