@@ -60,6 +60,23 @@ const list = (cat, first) => {
   const items = cat.items;
   return items.slice(0, 10).map((a, i) => row(a, i, first)).join("") + (items.length > 10 ? `<details class="more"><summary>ดูอันดับ 11${items.length > 11 ? `–${items.length}` : ""}</summary>${items.slice(10).map((a) => row(a, 10)).join("")}</details>` : "");
 };
+// same helpers as web/app.js
+const RELATED = {
+  food: ["health", "apps", "shopping"], tech: ["apps", "home", "game"], car: ["travel", "finance", "tech"],
+  beauty: ["health", "shopping", "food"], finance: ["emotion", "car", "home"], emotion: ["finance", "youtube", "food"],
+  game: ["tech", "apps", "trending"], shopping: ["apps", "food", "beauty"], apps: ["food", "shopping", "tech"],
+  travel: ["car", "food", "shopping"], home: ["finance", "car", "tech"], health: ["food", "beauty", "emotion"],
+  youtube: ["trending", "emotion", "food"], trending: ["youtube", "food", "tech"],
+};
+const related = (id) => {
+  const links = (RELATED[id] ?? []).map((r) => cats.find((c) => c.id === r)).filter(Boolean)
+    .map((c) => `<a href="${esc(c.id)}.html">${esc(c.emoji)} ${esc(c.name_th)}</a>`).join("");
+  return links && `<span>ดูหมวดใกล้เคียง</span>${links}`;
+};
+const brands = (items) => {
+  const names = [...new Set((items ?? []).map((a) => a.channel).filter(Boolean))].slice(0, 3);
+  return names.length ? ` แบรนด์ในอันดับ เช่น ${names.join(", ")}` : "";
+};
 const itemList = (name, items) => ({
   "@type": "ItemList", name, numberOfItems: items.length,
   itemListElement: items.map((a, i) => ({ "@type": "ListItem", position: i + 1, url: a.url, name: a.title })),
@@ -112,7 +129,8 @@ function render({ id = "", file, title, desc, h1, intro, listCat }) {
     .replace(/<!--SSR:INTRO-->[\s\S]*?<!--\/SSR:INTRO-->/, esc(intro))
     .replace("<!--SSR:TOP3-->", home.top3.map((a, i) => card(a, i, !!id)).join(""))
     .replace("<!--SSR:CHIPS-->", chips(id || cats[0]?.id))
-    .replace("<!--SSR:LIST-->", list(listCat, id ? 4 : 0));
+    .replace("<!--SSR:LIST-->", list(listCat, id ? 4 : 0))
+    .replace("<!--SSR:RELATED-->", related(id || cats[0]?.id));
   return writeFile(`${OUT}/${file}`, html);
 }
 
@@ -137,9 +155,9 @@ for (const c of cats) {
     title: `${name}${isTrend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : ` ยอดวิวสูงสุด${ranks}`} — แอดชาร์ต AdChart TH`,
     desc: `${name}${isTrend ? "ใหม่ใน 90 วันล่าสุด เรียงตามยอดวิว" : `ยอดวิวสูงสุด${ranks}`} จากช่องทางการของแบรนด์ อัปเดตทุกวัน${top ? ` — ${top}` : ""}`.slice(0, 300),
     h1: `${c.emoji} ${name}${isTrend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด"}`,
-    intro: isTrend
+    intro: (isTrend
       ? "โฆษณาไทยที่เผยแพร่ใน 90 วันล่าสุด จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน"
-      : `${name}${ranks} จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`,
+      : `${name}${ranks} จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`) + brands(perCat[c.id]?.items),
     listCat: perCat[c.id],
   });
 }

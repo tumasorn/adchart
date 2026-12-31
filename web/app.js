@@ -85,6 +85,21 @@
     el.innerHTML = html;
   }
 
+  // links to neighbouring categories under the ranking (same table in build/prerender.mjs)
+  const RELATED = {
+    food: ["health", "apps", "shopping"], tech: ["apps", "home", "game"], car: ["travel", "finance", "tech"],
+    beauty: ["health", "shopping", "food"], finance: ["emotion", "car", "home"], emotion: ["finance", "youtube", "food"],
+    game: ["tech", "apps", "trending"], shopping: ["apps", "food", "beauty"], apps: ["food", "shopping", "tech"],
+    travel: ["car", "food", "shopping"], home: ["finance", "car", "tech"], health: ["food", "beauty", "emotion"],
+    youtube: ["trending", "emotion", "food"], trending: ["youtube", "food", "tech"],
+  };
+  function renderRelated(id) {
+    if (document.body.dataset.ssr !== "1" || !state.categories.length) return; // category pages exist only on the built site
+    const links = (RELATED[id] ?? []).map((r) => state.categories.find((c) => c.id === r)).filter(Boolean)
+      .map((c) => `<a href="${esc(c.id)}.html">${esc(c.emoji)} ${esc(c.name_th)}</a>`).join("");
+    $("#related").innerHTML = links && `<span>ดูหมวดใกล้เคียง</span>${links}`;
+  }
+
   function renderUpdated(ts) {
     $("#updated").textContent = ts
       ? `อัปเดต ${new Date(ts).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}`
@@ -110,6 +125,7 @@
       renderChips();
       const open = keep && $("#ranking .more")?.open;
       renderRanking(d.category);
+      renderRelated(category);
       if (open && $("#ranking .more")) $("#ranking .more").open = true;
       return d;
     } catch (e) {
@@ -144,6 +160,7 @@
     $("#chips").hidden = on; // on a phone the 14 chips would push the results off the screen
     $("#ranking").hidden = on;
     $(".share").hidden = on;
+    $("#related").hidden = on;
   }
 
   async function search() {
@@ -208,7 +225,7 @@
       }
       const id = chip.dataset.id;
       load(id).then((d) => {
-        if (document.body.dataset.ssr === "1" && state.current === id) retitle(id, d?.category?.items?.length);
+        if (document.body.dataset.ssr === "1" && state.current === id) retitle(id, d?.category?.items);
       });
       return;
     }
@@ -250,7 +267,10 @@
 
   // keep heading / intro / tab title in step with the category page we just switched to
   // (same wording as build/prerender.mjs)
-  function retitle(id, count) {
+  function retitle(id, items) {
+    const count = items?.length;
+    const names = [...new Set((items ?? []).map((a) => a.channel).filter(Boolean))].slice(0, 3);
+    const brands = names.length ? ` แบรนด์ในอันดับ เช่น ${names.join(", ")}` : "";
     const c = state.categories.find((x) => x.id === id);
     if (!c) return;
     const trend = id === "trending";
@@ -259,9 +279,9 @@
     const suffix = trend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : " ยอดวิวสูงสุด";
     const h1 = document.querySelector(".page-title"), intro = document.querySelector(".intro");
     if (h1) h1.textContent = `${c.emoji} ${name}${suffix}`;
-    if (intro) intro.textContent = trend
+    if (intro) intro.textContent = (trend
       ? "โฆษณาไทยที่เผยแพร่ใน 90 วันล่าสุด จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน"
-      : `${name}${ranks} จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`;
+      : `${name}${ranks} จากช่องทางการของแบรนด์ เรียงตามยอดวิว อัปเดตทุกวัน`) + brands;
     document.title = `${name}${trend ? " ใหม่ล่าสุด ยอดวิวสูงสุด" : ` ยอดวิวสูงสุด${ranks}`} — แอดชาร์ต AdChart TH`;
   }
 

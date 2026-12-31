@@ -108,7 +108,7 @@ img { display: block; max-width: 100%; }
 }
 .search::placeholder { color: var(--muted); }
 .search:focus { border-color: var(--accent); outline: none; }
-.chips[hidden], .ranking[hidden], .share[hidden] { display: none; }
+.chips[hidden], .ranking[hidden], .share[hidden], .related[hidden] { display: none; }
 .row .where { font-size: 12px; color: var(--muted); }
 
 /* ranking list */
@@ -150,6 +150,11 @@ a.row:hover, a.row:focus-visible { border-color: var(--accent); outline: none; }
   min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer;
 }
 .share button:hover, .share button:focus-visible { border-color: var(--accent); }
+.related { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+.related:empty { display: none; }
+.related span { width: 100%; text-align: center; color: var(--muted); font-size: 13px; }
+.related a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; font-size: 14px; color: var(--text); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+.related a:hover, .related a:focus-visible { border-color: var(--accent); }
 
 /* voluntary support strip */
 .support { margin-top: 24px; padding: 18px 16px; text-align: center; background: var(--surface); border-radius: 14px; }
