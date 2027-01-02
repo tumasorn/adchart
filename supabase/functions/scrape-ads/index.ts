@@ -134,6 +134,16 @@ function youtubeId(url: string): string | null {
   return null;
 }
 
+// The general category's search turns up big brand ads that the brand categories' own searches miss,
+// so each brand category also considers those from its own brands (its match rule still applies).
+// Only results fetched in this run are reused: no extra API calls, no older view counts.
+// A {"only":…} run or a dry run has none, so it ranks the category's own search alone.
+function ownBrands(c: any, general: any[]): any[] {
+  if (!c.brands || c.id === TRENDING) return [];
+  const own = new RegExp(c.brands, "i");
+  return general.filter((x) => own.test(x.video?.creator ?? ""));
+}
+
 // No ad appears in both a theme category and a brand category. Themes choose first (Unsung Hero belongs
 // in โฆษณาซึ้ง, not only under insurance), then brand categories skip what the themes show.
 // "youtube" and "trending" are other views of the same ads and may repeat them.
@@ -236,16 +246,22 @@ Deno.serve(async (req) => {
   const brandList = (all ?? []).map((c) => c.brands).filter(Boolean).join("|");
   if (!brandList) return json({ error: "no brands configured in categories.brands" }, 500);
   OFFICIAL = new RegExp(brandList, "i");
-  // theme categories run first (see takenByThemes)
+  // theme categories run first (see takenByThemes), then the general one (see ownBrands)
+  const order = (c: any) => isTheme(c) ? 0 : c.id === GENERAL ? 1 : 2;
   const cats = (only ? (all ?? []).filter((c) => c.id === only) : [...(all ?? [])])
-    .sort((a, b) => Number(isTheme(b)) - Number(isTheme(a)));
+    .sort((a, b) => order(a) - order(b));
+  let general: any[] = [];
 
   const report: Record<string, string | number> = {};
   for (const c of cats) {
     if (!c.query?.trim()) continue;
     try {
       const exclude = await takenByThemes(db, c, all ?? []);
-      const top = topRows(pick(await find(c), c.match ? new RegExp(c.match, "i") : null, exclude), c.min_views, c.max_per_channel);
+      const fits = c.match ? new RegExp(c.match, "i") : null;
+      const results = await find(c);
+      // keep only what passes the general category's own rule (Thai, no music videos…)
+      if (c.id === GENERAL) general = results.filter((x) => !fits || fits.test(`${x.title} ${x.video?.creator ?? ""}`));
+      const top = topRows(pick([...results, ...ownBrands(c, general)], fits, exclude), c.min_views, c.max_per_channel);
       const { error: e } = await db.rpc("replace_category_ads", { p_category: c.id, p_rows: top });
       if (e) throw e;
       report[c.id] = top.length;
